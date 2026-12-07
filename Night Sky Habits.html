@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Night Sky Habits</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, a little magical, a bedtime ritual
+   IDEA: a star chart — every habit is a star you light each day
+   PICTURE: a night sky whose moon fills as today's habits get done; lit stars join into a constellation
+   COLOUR and TYPE: deep sea-ink night, moonlight cream, coral accent; Space Grotesk + Manrope
+   LAYOUT: sky on top, today's habit list, then a 7-day star grid and habit editor */
+:root{color-scheme:dark;--bg:#081a1f;--bg2:#0f2a31;--line:#1e3e46;--ink:#f3eedd;--mute:#9fb6b4;--moon:#f6e7b8;--acc:#ff7a59;--ok:#7fe0c4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+.wrap{max-width:1000px;margin:0 auto;padding:0 max(4vw,16px)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:radial-gradient(120% 90% at 70% 10%,#173f48 0%,var(--bg) 60%);padding:28px 0 8px}
+.top{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
+.top h1{font-size:clamp(32px,6vw,48px)}
+.date{color:var(--mute);font-size:15px}
+.big{font-family:"Space Grotesk";font-size:clamp(40px,9vw,64px);font-weight:700;color:var(--moon);line-height:1}
+.big small{font-size:16px;color:var(--mute);font-weight:500;display:block;margin-top:4px}
+.sky{position:relative;height:clamp(260px,42vw,380px);margin-top:12px}
+.sky svg{position:absolute;inset:0;width:100%;height:100%}
+.life{color:var(--mute);font-size:15px;margin-top:10px}.life b{color:var(--ok)}
+.shoot{animation:sh 1.1s ease-out forwards}@keyframes sh{from{opacity:1;transform:translate(0,0)}to{opacity:0;transform:translate(-260px,140px)}}
+.pop{animation:pp 1s ease-out forwards;transform-box:fill-box;transform-origin:center}@keyframes pp{from{opacity:1;transform:scale(.2)}to{opacity:0;transform:scale(2.4)}}
+.party{position:fixed;inset:0;pointer-events:none;display:grid;place-items:center;z-index:9}
+.party div{font-family:"Space Grotesk";font-size:clamp(28px,6vw,48px);font-weight:700;color:var(--moon);text-shadow:0 0 30px #f6e7b8;animation:pa 2.6s ease-out forwards;text-align:center;padding:0 20px}
+@keyframes pa{0%{opacity:0;transform:scale(.8)}15%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-30px)}}
+.sig{font-family:"Space Grotesk";color:var(--moon);font-size:15px}
+.twk{animation:tw 3s ease-in-out infinite}
+@keyframes tw{50%{opacity:.25}}
+.lit{transition:r .5s,opacity .5s}
+</style>
+<section class="hero">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Light up tonight's sky</h1>
+        <div class="date" id="date"></div>
+      </div>
+      <div class="big" id="score">0/0<small>stars lit today</small></div>
+    </div>
+    <div class="life" id="life"></div>
+    <div class="sky"><svg id="sky" viewBox="0 0 1000 380" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Night sky showing today's progress"></svg></div>
+  </div>
+</section>
+
+<style>
+.band{padding:28px 0}
+h2{font-size:24px;margin-bottom:14px}
+.list{display:grid;gap:10px}
+.hab{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:14px;background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:12px 16px;text-align:left;width:100%;min-height:72px;transition:background .3s,border-color .3s}
+.hab.done{background:#16373d;border-color:#2f6a6a}
+.star{width:44px;height:44px;display:grid;place-items:center}
+.star svg{width:40px;height:40px}
+.hn{font-weight:700;font-size:17px}
+.hs{color:var(--mute);font-size:14px}
+.streak{font-family:"Space Grotesk";font-weight:700;color:var(--acc);white-space:nowrap;font-size:15px}
+.streak.zero{color:var(--mute);font-weight:500}
+.msg{margin-top:14px;color:var(--moon);min-height:1.5em}
+</style>
+<section class="band">
+  <div class="wrap">
+    <h2>Today's stars</h2>
+    <div class="list" id="list"></div>
+    <p class="msg" id="msg"></p>
+  </div>
+</section>
+
+<style>
+.wk{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:16px;overflow-x:auto}
+.grid{display:grid;grid-template-columns:minmax(110px,1.4fr) repeat(7,minmax(36px,1fr));gap:6px;align-items:center;min-width:420px}
+.dh{text-align:center;color:var(--mute);font-size:13px}
+.dh.today{color:var(--moon);font-weight:700}
+.rn{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cell{height:44px;border:0;background:none;display:grid;place-items:center;border-radius:10px}
+.cell:hover{background:#ffffff0d}
+.cell i{width:12px;height:12px;border-radius:50%;background:var(--line);display:block;transition:all .3s}
+.cell.on i{width:18px;height:18px;background:var(--moon);box-shadow:0 0 12px var(--moon)}
+.note{color:var(--mute);font-size:14px;margin-top:10px}
+</style>
+<section class="band">
+  <div class="wrap">
+    <h2>This week's constellation</h2>
+    <div class="wk"><div class="grid" id="grid"></div></div>
+    <p class="note">Tap any past day to fix a missed tick.</p>
+  </div>
+</section>
+
+<style>
+.ed{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 120px 44px;gap:8px;align-items:center}
+input{font:16px Manrope,sans-serif;color:var(--ink);background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;width:100%}
+input[type=time]{color-scheme:dark}
+.x{min-height:44px;border:1px solid var(--line);background:none;border-radius:12px;color:var(--mute);font-size:20px}
+.add{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.btn{min-height:44px;border:0;border-radius:12px;padding:0 18px;background:var(--acc);color:#1a0d08;font-weight:700}
+.ghost{background:none;border:1px solid var(--line);color:var(--ink)}
+.tip{margin-top:22px;background:#1b2f1f00;border:1px dashed #3a5c5f;border-radius:16px;padding:16px}
+.tip b{color:var(--moon)}
+.due{color:var(--acc);font-weight:700}
+footer{color:var(--mute);font-size:13px;padding:10px 0 40px}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) 104px 44px}}
+</style>
+<section class="band">
+  <div class="wrap">
+    <h2>Your habits &amp; reminder times</h2>
+    <div class="ed" id="ed"></div>
+    <div class="add">
+      <button class="btn" id="addBtn">Add a habit</button>
+      <button class="btn ghost" id="undoBtn" hidden>Undo delete</button>
+    </div>
+    <div class="tip" id="tip">
+      <p style="margin:0 0 6px"><b>Next nudge:</b> <span id="next">—</span></p>
+      <p style="margin:0;color:var(--mute);font-size:15px">For a real alert on your iPad, add a daily repeating reminder in the Reminders app at the same time. This page keeps the times and shows what's due next whenever you open it.</p>
+    </div>
+  </div>
+</section>
+<footer><div class="wrap"><p class="sig">Designed and built by me · 6 December 2026, 11:40 pm</p>Starter habits are just examples. Edit them above. Your ticks are saved in this browser on this device. Stars you light stay in your sky forever; missing a day never deletes one.</div></footer>
+
+<script>
+{
+const KEY='nightsky-v1';
+const DEF={habits:[
+  {id:'h1',name:'Workout',time:'07:00'},
+  {id:'h2',name:'Yoga asanas',time:'07:30'},
+  {id:'h3',name:'Drink 8 glasses of water',time:'13:00'},
+  {id:'h4',name:'Read 10 pages',time:'22:30'},
+  {id:'h5',name:'Phone down by midnight',time:'23:45'}],log:{}};
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))||structuredClone(DEF)}catch(e){S=structuredClone(DEF)}
+let lastDel=null;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const dayOff=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return d};
+const TODAY=()=>ymd(new Date());
+const isOn=(id,day)=>!!(S.log[day]&&S.log[day].includes(id));
+const toggle=(id,day)=>{const a=S.log[day]||(S.log[day]=[]);const i=a.indexOf(id);const adding=i<0;adding?a.push(id):a.splice(i,1);save();render();if(adding)celebrate(id,day)};
+const CHEERS=['Star lit.','Your sky grew.','One more light in the dark.','That counts.','Future you says thanks.'];
+function celebrate(id,day){
+  const fx=document.getElementById('fx');if(!fx)return;
+  const x=500+Math.random()*450,y=20+Math.random()*80;
+  fx.insertAdjacentHTML('beforeend',`<g class="shoot"><line x1="${x}" y1="${y}" x2="${x+70}" y2="${y-38}" stroke="#f6e7b8" stroke-width="2" stroke-linecap="round" opacity=".8"/><circle cx="${x}" cy="${y}" r="3" fill="#fff"/></g>`);
+  if(day===TODAY()){const g=document.querySelector(`#sky [data-s="${CSS.escape(id)}"]`);if(g){const c=g.querySelector('circle');fx.insertAdjacentHTML('beforeend',`<circle class="pop" cx="${c.getAttribute('cx')}" cy="${c.getAttribute('cy')}" r="14" fill="none" stroke="#f6e7b8" stroke-width="2"/>`)}}
+  setTimeout(()=>{fx.innerHTML=''},1300);
+  const m=document.getElementById('msg');
+  const t=TODAY(),all=S.habits.length&&S.habits.every(h=>isOn(h.id,t));
+  if(day===t&&all){const p=document.createElement('div');p.className='party';p.innerHTML='<div>Full moon tonight.<br>You showed up for yourself.</div>';document.body.appendChild(p);setTimeout(()=>p.remove(),2700)}
+  else if(m&&day===t&&!all)m.textContent=CHEERS[Math.floor(Math.random()*CHEERS.length)]+' '+m.textContent;
+}
+const streak=id=>{let n=0,k=isOn(id,TODAY())?0:-1;while(isOn(id,ymd(dayOff(k)))){n++;k--}return n};
+const fmt=t=>{if(!t)return 'no time';const[h,m]=t.split(':').map(Number);return `${(h%12)||12}:${String(m).padStart(2,'0')} ${h<12?'am':'pm'}`};
+const starSvg=on=>`<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l4.6 11.2L36 15.4l-8.8 7.6L30 35l-10-6.2L10 35l2.8-12L4 15.4l11.4-1.2z" fill="${on?'var(--moon)':'none'}" stroke="${on?'var(--moon)':'#4b6d72'}" stroke-width="2" stroke-linejoin="round" style="${on?'filter:drop-shadow(0 0 6px #f6e7b8)':''}"/></svg>`;
+
+// fixed background stars
+const lifetime=()=>Object.values(S.log).reduce((a,v)=>a+v.length,0);
+const bgAll=Array.from({length:420},(_,i)=>{const r=Math.sin(i*99.7)*10000;const f=r-Math.floor(r);const g=Math.sin(i*12.3)*10000;const h=g-Math.floor(g);return{x:Math.round(f*1000),y:Math.round(h*360),s:(i%5===0)?1.8:1,d:(i%7)*.4}});
+
+function drawSky(){
+  const hs=S.habits,n=hs.length,t=TODAY();
+  const done=hs.filter(h=>isOn(h.id,t)).length;
+  const frac=n?done/n:0;
+  const pts=hs.map((h,i)=>{const a=(i/(Math.max(n,1)))*Math.PI*1.1+Math.PI*.95;return{x:Math.round(520+Math.cos(a)*-330+ (i%2?30:-20)),y:Math.round(190+Math.sin(a)*-120+(i%2?40:-10)),on:isOn(h.id,t),name:h.name}});
+  const litPts=pts.filter(p=>p.on);
+  const path=litPts.map((p,i)=>`${i?'L':'M'}${p.x} ${p.y}`).join(' ');
+  // moon: lit portion via ellipse terminator
+  const R=62,cx=850,cy=110,rx=Math.abs(1-2*frac)*R;
+  const moonLit=frac>=1?`<circle cx="${cx}" cy="${cy}" r="${R}" fill="var(--moon)"/>`:frac<=0?'':
+    `<path d="M${cx} ${cy-R} A${R} ${R} 0 0 1 ${cx} ${cy+R} A${rx} ${R} 0 0 ${frac>.5?1:0} ${cx} ${cy-R}Z" fill="var(--moon)"/>`;
+  document.getElementById('sky').innerHTML=`
+  <defs><radialGradient id="glow"><stop offset="0" stop-color="#f6e7b8" stop-opacity=".45"/><stop offset="1" stop-color="#f6e7b8" stop-opacity="0"/></radialGradient></defs>
+  ${bgAll.slice(0,Math.min(420,25+lifetime())).map(b=>`<circle class="twk" cx="${b.x}" cy="${b.y}" r="${b.s}" fill="#cfe3df" opacity=".6" style="animation-delay:${b.d}s"/>`).join('')}
+  <circle cx="${cx}" cy="${cy}" r="${R*2.2}" fill="url(#glow)" opacity="${.25+frac*.75}"/>
+  <circle cx="${cx}" cy="${cy}" r="${R}" fill="#1c3a40"/>
+  ${moonLit}
+  <circle cx="${cx-18}" cy="${cy-14}" r="9" fill="#000" opacity=".06"/><circle cx="${cx+20}" cy="${cy+22}" r="13" fill="#000" opacity=".05"/>
+  ${litPts.length>1?`<path d="${path}" fill="none" stroke="#f6e7b8" stroke-opacity=".55" stroke-width="2" stroke-dasharray="4 6"/>`:''}
+  ${pts.map((p,i)=>`<g data-s="${esc(hs[i].id)}"><circle cx="${p.x}" cy="${p.y}" r="${p.on?26:0}" fill="url(#glow)" class="lit"/>
+    <circle cx="${p.x}" cy="${p.y}" r="${p.on?8:4}" fill="${p.on?'#f6e7b8':'#4b6d72'}" class="lit"/>
+    <text x="${p.x}" y="${p.y+30}" text-anchor="middle" font-size="15" font-family="Manrope" fill="${p.on?'#f3eedd':'#6f8d8f'}">${esc(p.name.length>18?p.name.slice(0,17)+'…':p.name)}</text></g>`).join('')}
+  <g id="fx"></g><path d="M0 380 L0 330 Q120 300 240 325 T480 315 T720 330 T1000 305 L1000 380Z" fill="#06141a"/>`;
+  const L=lifetime();document.getElementById('life').innerHTML=L?`<b>${L}</b> star${L>1?'s':''} lit since you began. They never go out.`:'Your sky is waiting for its first star.';
+  document.getElementById('score').innerHTML=`${done}/${n}<small>stars lit today</small>`;
+  const m=document.getElementById('msg');
+  m.textContent=!n?'Add a habit below to start your sky.':frac>=1?'Full moon. Every star is lit — sleep well.':frac>=.5?'Past half moon. A few more stars to go.':done?'The moon is waking up.':'Tap a habit when it is done to light its star.';
+}
+
+function render(){
+  const t=TODAY();
+  document.getElementById('date').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+  document.getElementById('list').innerHTML=S.habits.map(h=>{const on=isOn(h.id,t),s=streak(h.id);
+    return `<button class="hab ${on?'done':''}" data-id="${esc(h.id)}" aria-pressed="${on}">
+      <span class="star">${starSvg(on)}</span>
+      <span><span class="hn">${esc(h.name)}</span><br><span class="hs">${on?'Done today':'Reminder '+fmt(h.time)}</span></span>
+      <span class="streak ${s?'':'zero'}">${s?s+' day streak':'no streak'}</span></button>`}).join('');
+  const days=[-6,-5,-4,-3,-2,-1,0].map(dayOff);
+  document.getElementById('grid').innerHTML=`<div></div>`+days.map((d,i)=>`<div class="dh ${i==6?'today':''}">${d.toLocaleDateString(undefined,{weekday:'short'}).slice(0,2)}<br>${d.getDate()}</div>`).join('')+
+    S.habits.map(h=>`<div class="rn" title="${esc(h.name)}">${esc(h.name)}</div>`+days.map(d=>{const k=ymd(d),on=isOn(h.id,k);
+      return `<button class="cell ${on?'on':''}" data-id="${esc(h.id)}" data-day="${k}" aria-label="${esc(h.name)} on ${k}: ${on?'done':'not done'}"><i></i></button>`}).join('')).join('');
+  document.getElementById('ed').innerHTML=S.habits.map(h=>`<div class="row">
+      <input aria-label="Habit name" value="${esc(h.name)}" data-id="${esc(h.id)}" data-f="name" maxlength="40">
+      <input aria-label="Reminder time" type="time" value="${esc(h.time||'')}" data-id="${esc(h.id)}" data-f="time">
+      <button class="x" data-del="${esc(h.id)}" aria-label="Delete ${esc(h.name)}">×</button></div>`).join('');
+  document.getElementById('undoBtn').hidden=!lastDel;
+  nextNudge();drawSky();
+}
+
+function nextNudge(){
+  const now=new Date(),mins=now.getHours()*60+now.getMinutes(),t=TODAY();
+  const open=S.habits.filter(h=>h.time&&!isOn(h.id,t)).map(h=>{const[a,b]=h.time.split(':').map(Number);return{h,m:a*60+b}}).sort((a,b)=>a.m-b.m);
+  const el=document.getElementById('next');
+  if(!open.length){el.textContent='Nothing left today.';return}
+  const late=open.filter(o=>o.m<=mins),up=open.find(o=>o.m>mins);
+  el.innerHTML=late.length?`<span class="due">${esc(late[0].h.name)}</span> was due at ${fmt(late[0].h.time)}`+(up?` · then ${esc(up.h.name)} at ${fmt(up.h.time)}`:''):`${esc(up.h.name)} at ${fmt(up.h.time)}`;
+}
+
+document.addEventListener('click',e=>{
+  const c=e.target.closest('[data-day]');if(c){toggle(c.dataset.id,c.dataset.day);return}
+  const h=e.target.closest('.hab');if(h){toggle(h.dataset.id,TODAY());return}
+  const d=e.target.closest('[data-del]');if(d){const i=S.habits.findIndex(x=>x.id===d.dataset.del);lastDel={h:S.habits[i],i};S.habits.splice(i,1);save();render();return}
+});
+document.getElementById('addBtn').onclick=()=>{S.habits.push({id:'h'+Date.now(),name:'New habit',time:'21:00'});save();render();const ins=document.querySelectorAll('#ed input[data-f=name]');const last=ins[ins.length-1];last.focus();last.select()};
+document.getElementById('undoBtn').onclick=()=>{if(lastDel){S.habits.splice(lastDel.i,0,lastDel.h);lastDel=null;save();render()}};
+document.getElementById('ed').addEventListener('change',e=>{const i=e.target;if(!i.dataset.f)return;const h=S.habits.find(x=>x.id===i.dataset.id);if(!h)return;h[i.dataset.f]=i.dataset.f==='name'?(i.value.trim()||'Untitled'):i.value;save();render()});
+setInterval(()=>{nextNudge()},60000);
+render();
+}
+</script>
+</body>
+</html>
