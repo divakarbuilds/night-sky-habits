@@ -1,0 +1,182 @@
+/* Night Sky Habits
+   Mood: a deep night sky, calm and a little magical.
+   Colour: night blue-green, soft gold for stars and moon, one coral accent for overdue and buttons.
+   Type: Space Grotesk (headings, numbers) + Manrope (text), bundled in /fonts. */
+
+@font-face { font-family: Manrope; src: url(fonts/manrope-latin-400-normal.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Manrope; src: url(fonts/manrope-latin-600-normal.woff2) format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: Manrope; src: url(fonts/manrope-latin-700-normal.woff2) format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Space Grotesk'; src: url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Space Grotesk'; src: url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2'); font-weight: 700; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  --bg: #081a1f; --bg2: #0f2a31; --bg3: #15363c; --line: #1e3e46; --line2: #2f6a6a;
+  --ink: #f3eedd; --mute: #9fb6b4; --dim: #4b6d72;
+  --gold: #f6e7b8; --acc: #ff7a59;
+  --head: 'Space Grotesk', system-ui, sans-serif;
+  --pad: max(16px, 3vw);
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.5 Manrope, system-ui, sans-serif;
+  overflow-x: clip; -webkit-tap-highlight-color: transparent;
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+h1, h2 { font-family: var(--head); line-height: 1.05; margin: 0; text-wrap: balance; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; border-radius: 8px; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 0 var(--pad); }
+
+/* ---------- header ---------- */
+.top {
+  position: sticky; top: 0; z-index: 5;
+  padding-top: env(safe-area-inset-top);
+  background: rgba(8, 26, 31, .82);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(30, 62, 70, .6);
+}
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 56px; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--head); font-weight: 700; font-size: 17px; color: var(--gold); text-decoration: none; white-space: nowrap; }
+.brand svg { width: 26px; height: 26px; flex: none; }
+.nav { display: flex; gap: 2px; }
+.nav a {
+  display: grid; place-items: center; min-height: 44px; padding: 0 12px; border-radius: 12px;
+  color: var(--mute); text-decoration: none; font-weight: 600; font-size: 15px; transition: color .2s, background .2s;
+}
+.nav a:hover { color: var(--ink); background: #ffffff0a; }
+.nav a[aria-current] { color: var(--ink); }
+@media (max-width: 420px) { .brand span { display: none; } .nav a { padding: 0 10px; } }
+
+/* ---------- Tonight ---------- */
+.tonight { padding: 18px 0 8px; }
+.t-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 14px; }
+.t-head h1 { font-size: clamp(30px, 5vw, 44px); }
+.date { margin: 4px 0 0; color: var(--mute); font-size: 15px; }
+.count { margin: 0; font-family: var(--head); font-weight: 700; line-height: 1; text-align: right; white-space: nowrap; }
+.count b { font-size: clamp(40px, 7vw, 60px); color: var(--gold); }
+.count span { font-size: clamp(22px, 3.5vw, 30px); color: var(--mute); }
+.count::after { content: 'stars lit tonight'; display: block; font: 500 14px/1.4 Manrope, sans-serif; color: var(--mute); margin-top: 4px; }
+
+.t-grid { display: grid; gap: 18px; }
+@media (min-width: 900px) {
+  .t-grid { grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr); align-items: start; }
+}
+
+.sky-panel {
+  position: relative; overflow: hidden; border-radius: 24px; border: 1px solid var(--line);
+  background:
+    radial-gradient(90% 70% at 60% 8%, #1a4650 0%, transparent 70%),
+    linear-gradient(#0c2329, #081a1f 85%);
+  height: clamp(300px, 90vw, 520px);
+}
+@media (min-width: 900px) { .sky-panel { position: sticky; top: 72px; height: clamp(460px, calc(100svh - 170px), 720px); } }
+#sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.lifetime {
+  position: absolute; left: 18px; right: 70px; bottom: 12px; margin: 0;
+  color: var(--mute); font-size: 14px; line-height: 1.4; pointer-events: none;
+}
+.lifetime b { color: var(--gold); font-family: var(--head); font-size: 16px; }
+
+.music {
+  position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center; border: 1px solid var(--line); background: rgba(8, 26, 31, .55);
+  color: var(--mute); transition: color .3s, border-color .3s, background .3s;
+}
+.music:hover { color: var(--ink); border-color: var(--line2); }
+.music svg { width: 20px; height: 20px; }
+.music[aria-pressed="true"] { color: var(--gold); border-color: #8a7d55; }
+.music .slash { transition: opacity .3s; }
+.music[aria-pressed="true"] .slash { opacity: 0; }
+
+/* sky drawing */
+#sky .bg circle { fill: #cfe3df; opacity: .55; }
+#sky .tw { animation: twinkle 3.4s ease-in-out infinite; }
+@keyframes twinkle { 50% { opacity: .15; } }
+#sky .moon-breathe { animation: breathe 7s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .72; } }
+#sky .const { stroke: var(--gold); stroke-opacity: .5; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+#sky .hs-core {
+  fill: var(--dim); transform-box: fill-box; transform-origin: center; transform: scale(.55);
+  transition: transform .8s cubic-bezier(.34, 1.56, .64, 1), fill .6s ease;
+}
+#sky .hs.on .hs-core { fill: var(--gold); transform: scale(1); }
+#sky .hs-glow { opacity: 0; transform-box: fill-box; transform-origin: center; transform: scale(.3); transition: opacity 1s ease, transform 1s ease-out; }
+#sky .hs.on .hs-glow { opacity: 1; transform: scale(1); }
+#sky .hs-label { display: none; font: 600 13px Manrope, sans-serif; fill: #6f8d8f; transition: fill .6s; }
+#sky.labels .hs-label { display: block; }
+#sky .hs.on .hs-label { fill: var(--ink); }
+#sky .ring { transform-box: fill-box; transform-origin: center; }
+#sky .horizon { fill: #05121a; }
+
+/* side: next + list */
+.next {
+  margin: 0 0 12px; padding: 12px 16px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--line);
+  color: var(--mute); font-size: 15px; min-height: 48px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px;
+}
+.next b { color: var(--ink); }
+.next .overdue { color: var(--acc); font-weight: 700; }
+.next .part { white-space: nowrap; }
+@media (max-width: 420px) { .next .part { white-space: normal; } }
+
+.list { display: grid; gap: 10px; }
+.hab {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  width: 100%; min-height: 66px; padding: 10px 14px; text-align: left;
+  background: var(--bg2); border: 1px solid var(--line); border-radius: 16px;
+  transition: background .4s, border-color .4s, transform .15s;
+}
+.hab:hover { border-color: var(--line2); }
+.hab:active { transform: scale(.985); }
+.hab.on { background: var(--bg3); border-color: var(--line2); }
+.hab-star svg { width: 40px; height: 40px; display: block; overflow: visible; }
+.i-star {
+  fill: transparent; stroke: var(--dim); stroke-width: 2; stroke-linejoin: round;
+  transform-box: fill-box; transform-origin: center;
+  transition: fill .5s, stroke .5s, transform .7s cubic-bezier(.34, 1.56, .64, 1);
+}
+.hab.on .i-star { fill: var(--gold); stroke: var(--gold); transform: scale(1.08); }
+.i-glow { fill: var(--gold); opacity: 0; transition: opacity .6s; }
+.hab.on .i-glow { opacity: .14; }
+.hab-text { display: grid; }
+.hab-name { font-weight: 700; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
+.hab-time { color: var(--mute); font-size: 14px; }
+.hab-time.overdue { color: var(--acc); font-weight: 600; }
+.hab-total { font-family: var(--head); font-weight: 700; color: var(--gold); text-align: right; line-height: 1.1; font-size: 18px; }
+.hab-total small { display: block; font: 500 12px Manrope, sans-serif; color: var(--mute); }
+.hab:not(.on) .hab-total { color: var(--mute); }
+.empty { color: var(--mute); margin: 0; padding: 16px; border: 1px dashed var(--line2); border-radius: 16px; }
+
+.cheer { min-height: 1.5em; margin: 12px 2px 0; color: var(--gold); font-size: 15px; opacity: 0; }
+.cheer.show { animation: cheer 3.2s ease forwards; }
+@keyframes cheer { 0% { opacity: 0; transform: translateY(4px); } 12%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+/* full moon moment */
+.fullmoon {
+  position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24px; cursor: pointer;
+  background: radial-gradient(60% 50% at 50% 45%, rgba(246, 231, 184, .16), rgba(8, 26, 31, .55) 70%);
+  animation: fm 4.2s ease forwards;
+}
+.fullmoon div { text-align: center; display: grid; gap: 8px; }
+.fullmoon strong { font-family: var(--head); font-size: clamp(30px, 6vw, 52px); color: var(--gold); text-shadow: 0 0 36px rgba(246, 231, 184, .7); }
+.fullmoon span { color: var(--ink); font-size: clamp(17px, 2.4vw, 21px); }
+@keyframes fm { 0% { opacity: 0; } 18%, 78% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---------- later sections ---------- */
+.band { padding: 28px 0; }
+.band h2 { font-size: 26px; margin-bottom: 12px; }
+.soon { color: var(--mute); margin: 0; padding: 18px; border: 1px dashed var(--line2); border-radius: 16px; }
+footer { color: var(--mute); font-size: 14px; padding: 12px 0 40px; }
+
+/* ---------- reduced motion: no movement, gentle fades stay ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  #sky .tw, #sky .moon-breathe { animation: none; }
+  #sky .hs-core, #sky .hs-glow, .i-star { transition: fill .5s, opacity .5s; }
+  .hab { transition: background .4s, border-color .4s; }
+  .hab:active { transform: none; }
+  .cheer.show { animation: fade 3.2s ease forwards; }
+  @keyframes fade { 0% { opacity: 0; } 12%, 75% { opacity: 1; } 100% { opacity: 0; } }
+}
