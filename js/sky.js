@@ -8,8 +8,9 @@ const DEG = Math.PI / 180;
 // The moon climbs a quarter-ellipse from low on the left (crescent) to the top (full).
 const MOON_FROM = 195, MOON_TO = 270;
 // Habit stars sit on smaller copies of that same ellipse, so the moon's path stays clear of them.
-const STAR_FROM = 215, STAR_TO = 335, STAR_RINGS = [0.66, 0.45];
-const LABEL_MIN_WIDTH = 520;
+const STAR_FROM = 215, STAR_TO = 335;
+// Two rings in a zigzag; with many habits, three rings so stars and labels get more room.
+const ringsFor = n => (n > 8 ? [0.72, 0.4, 0.56] : [0.66, 0.45]);
 
 const MOON_STEP_MS = 1700;
 const LINE_MS = 900;
@@ -24,6 +25,30 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const frac = x => x - Math.floor(x);
 const r1 = n => Math.round(n * 10) / 10;
+
+/** Greedy word wrap to a width. A single long word keeps its own line rather than being cut. */
+function wrap(text, maxW, width) {
+  const words = text.split(/\s+/).filter(Boolean), lines = [];
+  let cur = '';
+  for (const w of words) {
+    const next = cur ? cur + ' ' + w : w;
+    if (!cur || width(next) <= maxW) cur = next;
+    else { lines.push(cur); cur = w; }
+  }
+  if (cur) lines.push(cur);
+  return lines.length ? lines : [text];
+}
+/** Split at the word boundary that makes the two lines most even. */
+function splitInTwo(text, width) {
+  const words = text.split(/\s+/).filter(Boolean);
+  let best = [text], bestW = Infinity;
+  for (let k = 1; k < words.length; k++) {
+    const a = words.slice(0, k).join(' '), b = words.slice(k).join(' ');
+    const w = Math.max(width(a), width(b));
+    if (w < bestW) { bestW = w; best = [a, b]; }
+  }
+  return best;
+}
 
 /** Fixed pseudo-random background stars in 0..1 coordinates, the same on every visit. */
 const BG = Array.from({ length: 420 }, (_, i) => ({
@@ -81,7 +106,8 @@ export class Sky {
   starPos(i, n) {
     const g = this.geom();
     const a = (n === 1 ? 270 : STAR_FROM + (STAR_TO - STAR_FROM) * (i + 0.5) / n) * DEG;
-    const s = n === 1 ? 0.55 : STAR_RINGS[i % 2];
+    const rings = ringsFor(n);
+    const s = n === 1 ? 0.55 : rings[i % rings.length];
     return { x: r1(g.cx + g.rx * s * Math.cos(a)), y: r1(g.cy + g.ry * s * Math.sin(a)) };
   }
   progress(model) {
@@ -98,7 +124,6 @@ export class Sky {
     this.H = Math.max(1, Math.round(rect.height));
     const { W, H } = this, g = this.geom();
     this.el.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    this.el.classList.toggle('labels', W >= LABEL_MIN_WIDTH);
     this.el.textContent = '';
 
     const defs = svg('defs', {}, this.el);
@@ -109,7 +134,11 @@ export class Sky {
     grad('sg-star', [[0, 0.55], [0.35, 0.18], [1, 0]]);
     grad('sg-moon', [[0, 0.5], [0.45, 0.16], [1, 0]]);
 
+    // Two depths of background stars, moved a few pixels apart by parallax (see parallax.js).
     this.bg = svg('g', { class: 'bg' }, this.el);
+    this.bgFar = svg('g', { class: 'bg-far' }, this.bg);
+    this.bgNear = svg('g', { class: 'bg-near' }, this.bg);
+    this.bgEls = [];
     this.setBackground(model.lifetime, false);
 
     // moon
@@ -136,17 +165,10 @@ export class Sky {
       svg('title', {}, gEl).textContent = s.name;
       svg('circle', { class: 'hs-glow', r: r1(g.star * 3.2), fill: 'url(#sg-star)' }, gEl);
       svg('path', { class: 'hs-core', d: sparkle(g.star) }, gEl);
-      // Outer-ring stars carry their label above, inner-ring stars below, so neighbours never collide.
-      // Labels share a row with every second star, so that gap sets how long a label may be.
-      const above = n > 1 && i % 2 === 0;
-      const gaps = [pos[i - 2], pos[i + 2]].filter(Boolean).map(q => Math.abs(q.x - p.x));
-      const room = gaps.length ? Math.min(...gaps) : this.W * 0.4;
-      const maxChars = Math.round(clamp(room / 7.6, 6, 22));
-      const t = svg('text', { class: 'hs-label', y: r1(above ? -(g.star + 9) : g.star + 18), 'text-anchor': 'middle' }, gEl);
-      t.textContent = s.name.length > maxChars ? s.name.slice(0, maxChars - 1).trimEnd() + '…' : s.name;
       this.starEls.set(s.id, { el: gEl, ...p });
     });
     this.line.setAttribute('d', this.linePath(model.order));
+    this.placeLabels(model, pos);
 
     this.fx = svg('g', { class: 'fx' }, this.el);
     svg('path', {
@@ -154,6 +176,72 @@ export class Sky {
       d: `M0 ${H}L0 ${r1(0.9 * H)}Q${r1(0.12 * W)} ${r1(0.855 * H)} ${r1(0.25 * W)} ${r1(0.885 * H)}T${r1(0.5 * W)} ${r1(0.875 * H)}T${r1(0.75 * W)} ${r1(0.895 * H)}T${W} ${r1(0.865 * H)}L${W} ${H}Z`,
     }, this.el);
     this.el.setAttribute('aria-label', this.describe(model));
+  }
+
+  // ---------- labels: wrapped, never cut off, placed clear of the moon's whole path ----------
+  placeLabels(model, pos) {
+    const { W, H } = this, g = this.geom(), n = model.stars.length;
+    if (!n) return;
+    const base = W < 520 ? 11 : 13;
+    const ctx = (Sky._ctx ||= document.createElement('canvas').getContext('2d'));
+    const measure = (t, fs) => { ctx.font = `600 ${fs}px Manrope, system-ui, sans-serif`; return ctx.measureText(t).width; };
+
+    // Things a label must not sit on.
+    const circles = [];
+    for (let k = 0; k <= 20; k++) { const m = this.moonPos(k / 20); circles.push({ x: m.x, y: m.y, r: g.R + 8 }); }
+    pos.forEach(p => circles.push({ x: p.x, y: p.y, r: g.star + 3 }));
+    const rects = [];
+    const box = this.el.getBoundingClientRect();
+    this.el.parentElement?.querySelectorAll('[data-sky-obstacle]').forEach(o => {
+      const b = o.getBoundingClientRect();
+      if (b.width) rects.push({ x: b.left - box.left - 4, y: b.top - box.top - 4, w: b.width + 8, h: b.height + 8 });
+    });
+    const horizon = 0.86 * H;
+
+    const overlap = r => {
+      let a = 0;
+      const ix = (x0, x1, y0, y1) => Math.max(0, Math.min(r.x + r.w, x1) - Math.max(r.x, x0)) * Math.max(0, Math.min(r.y + r.h, y1) - Math.max(r.y, y0));
+      for (const c of circles) a += ix(c.x - c.r, c.x + c.r, c.y - c.r, c.y + c.r) * 0.8;
+      for (const o of rects) a += ix(o.x, o.x + o.w, o.y, o.y + o.h);
+      a += Math.max(0, 6 - r.x) * r.h + Math.max(0, r.x + r.w - (W - 6)) * r.h;   // off the sides
+      a += Math.max(0, 6 - r.y) * r.w + Math.max(0, r.y + r.h - horizon) * r.w;    // off the top / into the hills
+      return a;
+    };
+
+    model.stars.forEach((s, i) => {
+      const p = pos[i];
+      // Room: a label shares its row with every k-th star, so that gap sets its width.
+      const k = ringsFor(n).length;
+      const gaps = [pos[i - k], pos[i + k]].filter(Boolean).map(q => Math.abs(q.x - p.x) - 8);
+      const room = clamp(gaps.length ? Math.min(...gaps) : W * 0.4, 64, 220);
+      const prefer = n > 1 && i % 2 === 0 ? ['above', 'below'] : ['below', 'above'];
+      // For each font size (normal first, then up to 2 px smaller when crowded), try nearby spots,
+      // closest first. Take the first spot that touches nothing; otherwise the least crowded one.
+      let best = null;
+      sizes: for (let size = base; size >= base - 2; size--) {
+        let ls = wrap(s.name, room, t => measure(t, size));
+        if (ls.length > 2) ls = splitInTwo(s.name, t => measure(t, size));
+        const lh = Math.round(size * 1.25);
+        const w = Math.max(...ls.map(l => measure(l, size)));
+        const h = ls.length * lh;
+        for (const lift of [0, 10]) for (const side of prefer) for (const shift of [0, -0.3, 0.3, -0.55, 0.55, -0.8, 0.8]) {
+          const x = p.x - w / 2 + shift * w;
+          const y = side === 'above' ? p.y - g.star - 6 - lift - h : p.y + g.star + 6 + lift;
+          const r = { x, y, w, h };
+          const clash = overlap(r);
+          const score = clash * 10 + Math.abs(shift) * 40 + lift * 2 + (side === prefer[0] ? 0 : 20) + (base - size) * 30;
+          if (!best || score < best.score) best = { r, score, fs: size, lines: ls, lh, w };
+          if (clash === 0) break sizes;
+        }
+      }
+      const { r, fs, lines, lh, w } = best;
+      const t = svg('text', { class: 'hs-label', 'font-size': fs, 'text-anchor': 'middle' }, this.starEls.get(s.id).el);
+      lines.forEach((line, k) => {
+        svg('tspan', { x: r1(r.x + w / 2 - p.x), y: r1(r.y - p.y + fs * 0.95 + k * lh) }, t).textContent = line;
+      });
+      // reserve the label's real painted box (ascenders, descenders and its dark outline) plus a little air
+      rects.push({ x: r.x - 4, y: r.y - 5, w: r.w + 8, h: r.h + 10 });
+    });
   }
 
   describe(model) {
@@ -172,19 +260,20 @@ export class Sky {
   }
 
   setBackground(lifetime, animateNew) {
-    const want = bgCount(lifetime), have = this.bg.childElementCount;
+    const want = bgCount(lifetime), have = this.bgEls.length;
     for (let i = have; i < want; i++) {
       const b = BG[i];
       const c = svg('circle', {
         cx: r1(b.x * this.W), cy: r1(b.y * this.H), r: b.big ? 1.6 : 0.9,
         class: b.twinkle ? 'tw' : '', style: b.twinkle ? `animation-delay:${b.delay}s` : '',
-      }, this.bg);
+      }, b.big ? this.bgNear : this.bgFar);
+      this.bgEls.push(c);
       if (animateNew && !this.reduceMotion()) {
         c.animate([{ opacity: 0, transform: 'scale(4)' }, { opacity: 0.9, transform: 'scale(1)' }],
           { duration: 1400, easing: 'ease-out' });
       }
     }
-    for (let i = have; i > want; i--) this.bg.lastChild.remove();
+    while (this.bgEls.length > want) this.bgEls.pop().remove();
   }
 
   linePoints(order) {

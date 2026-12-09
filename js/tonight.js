@@ -1,7 +1,8 @@
 // The Tonight screen: counts, the sky, today's habit list and what's due next.
 
 import { Sky } from './sky.js';
-import { todayKey, formatTime, nightMinutes, nowNightMinutes } from './store.js';
+import { todayKey, dayFromToday, ymd, formatTime, nightMinutes, nowNightMinutes } from './store.js';
+import { BACKUP_NUDGE_DAYS } from './config.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32,10 +33,32 @@ export function initTonight(store) {
     $('date').textContent = new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
     $('count').innerHTML = `<b>${done}</b><span>/${active.length}</span>`;
     $('count').setAttribute('aria-label', `${done} of ${active.length} stars lit tonight`);
+    renderStats();
+  }
+
+  /** "Your sky so far": fills the space under the list and keeps the lifetime count close. */
+  function renderStats() {
     const L = store.lifetime();
-    $('lifetime').innerHTML = L
-      ? `<b>${L.toLocaleString()}</b> star${L === 1 ? '' : 's'} lit since you began. They never go out.`
-      : 'Your sky is waiting for its first star.';
+    const week = [0, -1, -2, -3, -4, -5, -6].reduce((n, k) => n + store.litIds(ymd(dayFromToday(k))).length, 0);
+    const days = Object.keys(store.state.log).sort();
+    const first = days[0] ? new Date(days[0] + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : null;
+    $('stats').innerHTML = `
+      <p class="stats-big"><b>${L.toLocaleString()}</b> ${L === 1 ? 'star' : 'stars'} lit since you began</p>
+      <p class="stats-sub">${L ? 'They never go out.' : 'Your sky is waiting for its first star.'}</p>
+      <dl class="stats-row">
+        <div><dt>This week</dt><dd>${week}</dd></div>
+        <div><dt>Nights with a star</dt><dd>${days.length}</dd></div>
+        <div><dt>First star</dt><dd>${first || '—'}</dd></div>
+      </dl>
+      ${backupNudge()}`;
+  }
+
+  function backupNudge() {
+    const last = store.state.lastExport;
+    const age = last ? (Date.now() - new Date(last)) / 864e5 : Infinity;
+    if (!store.lifetime() || age < BACKUP_NUDGE_DAYS) return '';
+    const when = last ? `${Math.floor(age)} days ago` : 'never';
+    return `<p class="nudge">Last backup: ${when}. <a href="#backup">Back up your sky</a></p>`;
   }
 
   function itemStatus(h) {
@@ -98,14 +121,27 @@ export function initTonight(store) {
   }
 
   function showFullMoon() {
+    document.querySelector('.fullmoon')?.remove();
     const p = document.createElement('div');
     p.className = 'fullmoon';
     p.setAttribute('role', 'status');
-    p.innerHTML = '<div><strong>Full moon tonight.</strong><span>You showed up for yourself.</span></div>';
+    p.innerHTML = `<div class="fm-panel glass">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="url(#fm-g)"/><defs><radialGradient id="fm-g"><stop offset=".55" stop-color="#f6e7b8"/><stop offset="1" stop-color="#f6e7b8" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="32" r="16" fill="#f6e7b8"/><circle cx="27" cy="28" r="3" fill="#0b1d22" opacity=".1"/><circle cx="37" cy="37" r="4" fill="#0b1d22" opacity=".08"/></svg>
+        <strong>Full moon tonight.</strong>
+        <span>You showed up for yourself.</span>
+        <small>Tap anywhere to close</small>
+      </div>`;
     document.body.appendChild(p);
-    const done = () => p.remove();
-    p.addEventListener('click', done);
-    setTimeout(done, reduceMotion() ? 3000 : 4200);
+    const close = () => {
+      if (!p.isConnected || p.classList.contains('out')) return;
+      p.classList.add('out');
+      setTimeout(() => p.remove(), 600);
+      removeEventListener('keydown', onKey);
+    };
+    const onKey = e => e.key === 'Escape' && close();
+    addEventListener('keydown', onKey);
+    p.addEventListener('click', close);
+    setTimeout(close, 5200);
   }
 
   function cheer(lit) {
@@ -116,6 +152,7 @@ export function initTonight(store) {
 
   function renderAll() {
     renderHeader(); renderList(); renderNext();
+    $('sky').parentElement.style.setProperty('--n', store.activeHabits().length);
     sky.render(model());
   }
 
@@ -129,6 +166,10 @@ export function initTonight(store) {
       renderHeader(); updateItem(change.id); renderNext();
       sky.update(model(), change);
       cheer(change.lit);
+    } else if (change.type === 'settings') {
+      // nothing on Tonight depends on settings
+    } else if (change.type === 'backup') {
+      renderStats();
     } else {
       renderAll();
     }
@@ -143,5 +184,6 @@ export function initTonight(store) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 
   renderAll();
-  return { renderAll };
+  document.fonts?.ready.then(() => sky.render(model()));
+  return { renderAll, refreshStats: renderStats };
 }

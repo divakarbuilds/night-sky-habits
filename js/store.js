@@ -51,7 +51,7 @@ function freshState(withExamples) {
     schemaVersion: SCHEMA_VERSION,
     habits: withExamples ? EXAMPLE_HABITS.map(h => ({ id: newId(), ...h, archived: false })) : [],
     log: {},
-    settings: { music: false },
+    settings: { music: false, tilt: true, welcomed: !withExamples },
     lastExport: null,
   };
 }
@@ -78,8 +78,8 @@ export function migrate(raw) {
       }
     }
   }
-  s.settings = { ...s.settings, ...(raw.settings || {}) };
-  s.lastExport = raw.lastExport || null;
+  s.settings = { music: false, tilt: true, welcomed: true, ...(raw.settings || {}) };
+  s.lastExport = typeof raw.lastExport === 'string' ? raw.lastExport : null;
   return s;
 }
 
@@ -130,6 +130,80 @@ export function createStore() {
       api.emit({ type: 'toggle', id, day, lit });
       return lit;
     },
+
+    // ----- habits -----
+    addHabit(name = 'New habit', time = '21:00') {
+      const h = { id: newId(), name, time, archived: false };
+      state.habits.push(h);
+      api.emit({ type: 'habits' });
+      return h;
+    },
+    /** Rename or retime. Emits "habit-edit" so the editor can keep focus instead of redrawing. */
+    updateHabit(id, patch) {
+      const h = state.habits.find(x => x.id === id);
+      if (!h) return;
+      if ('name' in patch) patch.name = String(patch.name).trim().slice(0, 60) || 'Untitled';
+      Object.assign(h, patch);
+      api.emit({ type: 'habit-edit', id });
+    },
+    /** Move among active habits by one place (dir -1 up, +1 down). */
+    moveHabit(id, dir) {
+      const active = api.activeHabits();
+      const i = active.findIndex(h => h.id === id), j = i + dir;
+      if (i < 0 || j < 0 || j >= active.length) return false;
+      const a = state.habits.indexOf(active[i]), b = state.habits.indexOf(active[j]);
+      [state.habits[a], state.habits[b]] = [state.habits[b], state.habits[a]];
+      api.emit({ type: 'habits' });
+      return true;
+    },
+    setArchived(id, archived) {
+      const h = state.habits.find(x => x.id === id);
+      if (!h) return;
+      h.archived = archived;
+      api.emit({ type: 'habits' });
+    },
+    /** Delete a habit. Its past stars stay in the log, so the sky never loses them. Returns an undo. */
+    deleteHabit(id) {
+      const i = state.habits.findIndex(x => x.id === id);
+      if (i < 0) return () => {};
+      const [h] = state.habits.splice(i, 1);
+      api.emit({ type: 'habits' });
+      return () => {
+        if (state.habits.some(x => x.id === h.id)) return;
+        state.habits.splice(Math.min(i, state.habits.length), 0, h);
+        api.emit({ type: 'habits' });
+      };
+    },
+
+    setSetting(key, value) {
+      state.settings[key] = value;
+      api.emit({ type: 'settings', key });
+    },
+
+    // ----- backup -----
+    exportData() {
+      return {
+        app: 'night-sky-habits',
+        exportedAt: new Date().toISOString(),
+        schemaVersion: state.schemaVersion,
+        habits: state.habits,
+        log: state.log,
+        settings: state.settings,
+      };
+    },
+    markExported() {
+      state.lastExport = new Date().toISOString();
+      api.emit({ type: 'backup' });
+    },
+    /** Replace everything with an imported backup. Keeps the previous data in a spare key. */
+    replaceAll(next) {
+      try { localStorage.setItem('nightsky-before-import', JSON.stringify(state)); } catch {}
+      const keepExport = state.lastExport;
+      for (const k of Object.keys(state)) delete state[k];
+      Object.assign(state, next, { settings: { ...next.settings, welcomed: true } });
+      state.lastExport = next.lastExport || keepExport;
+      api.emit({ type: 'replace' });
+    },
   };
   return api;
 }
@@ -137,4 +211,26 @@ export function createStore() {
 /** Ask the browser to keep our storage even when space runs low. Harmless if refused. */
 export function requestPersistence() {
   try { navigator.storage?.persist?.(); } catch {}
+}
+
+/** Read a backup file's text. Returns { state, summary } or throws a friendly Error. */
+export function parseBackup(text) {
+  let raw;
+  try { raw = JSON.parse(text); } catch { throw new Error("This file isn't a Night Sky Habits backup (it isn't valid JSON)."); }
+  if (!raw || !Array.isArray(raw.habits) || typeof raw.log !== 'object' || raw.log === null) {
+    throw new Error("This file isn't a Night Sky Habits backup (no habits or stars found).");
+  }
+  const state = migrate(raw);
+  return { state, summary: summarize(state) };
+}
+
+export function summarize(state) {
+  const days = Object.keys(state.log).sort();
+  return {
+    habits: state.habits.filter(h => !h.archived).length,
+    archived: state.habits.filter(h => h.archived).length,
+    stars: Object.values(state.log).reduce((n, ids) => n + ids.length, 0),
+    first: days[0] || null,
+    last: days[days.length - 1] || null,
+  };
 }

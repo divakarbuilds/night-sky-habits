@@ -1,26 +1,54 @@
-// Night Sky Habits: start-up.
+// Night Sky Habits: start-up. Each part lives in its own module.
 import { createStore, requestPersistence } from './store.js';
+import { initBackdrop } from './backdrop.js';
 import { initTonight } from './tonight.js';
+import { initWeek } from './week.js';
+import { initHabits } from './habits.js';
+import { initParallax } from './parallax.js';
+import { createMusic } from './music.js';
+import { maybeWelcome } from './welcome.js';
+import { registerServiceWorker } from './pwa.js';
 
 const store = createStore();
+initBackdrop();
+const parallax = initParallax(store);
+const music = createMusic();
+
 initTonight(store);
+initWeek(store);
+const habits = initHabits(store, { music, parallax });
+maybeWelcome(store);
+registerServiceWorker();
 
 // Ask once, on the first real interaction, for storage the browser won't clear on its own.
 addEventListener('pointerdown', requestPersistence, { once: true });
 
-// Music toggle: remembers the choice. The audio itself arrives in the next step.
-const music = document.getElementById('music');
+// The music button in the sky mirrors the switch in Settings.
+const skyMusic = document.getElementById('music');
 const syncMusic = () => {
   const on = !!store.state.settings.music;
-  music.setAttribute('aria-pressed', on);
-  music.title = on ? 'Music on' : 'Music off';
+  skyMusic.setAttribute('aria-pressed', String(on));
+  skyMusic.title = on ? 'Music on' : 'Music off';
 };
-music.addEventListener('click', () => {
-  store.state.settings.music = !store.state.settings.music;
-  store.save();
-  syncMusic();
+skyMusic.addEventListener('click', () => habits.toggleMusic());
+store.onChange(ch => { if (ch.type === 'settings' || ch.type === 'replace') syncMusic(); });
+music.onState(state => {
+  skyMusic.classList.toggle('loading', state === 'loading');
+  if (state === 'error') {
+    store.setSetting('music', false);
+    import('./toast.js').then(m => m.toast("The music couldn't load. Try again once you're online."));
+  }
 });
 syncMusic();
+
+// Music never autoplays. If it was left on last time, it starts softly at your first tap.
+if (store.state.settings.music) {
+  const resume = e => {
+    if (e.target.closest?.('#music, #music-switch')) return;   // those buttons handle themselves
+    if (store.state.settings.music) music.play();
+  };
+  addEventListener('pointerdown', resume, { once: true });
+}
 
 // Highlight the section in view in the header.
 const links = [...document.querySelectorAll('.nav a')];
