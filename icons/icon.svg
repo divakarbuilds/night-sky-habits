@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="62%" cy="30%" r="85%">
+      <stop offset="0" stop-color="#1d4f58"/><stop offset=".55" stop-color="#0c2329"/><stop offset="1" stop-color="#061317"/>
+    </radialGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#f6e7b8" stop-opacity=".55"/><stop offset=".5" stop-color="#f6e7b8" stop-opacity=".12"/><stop offset="1" stop-color="#f6e7b8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="sglow"><stop offset="0" stop-color="#f6e7b8" stop-opacity=".6"/><stop offset="1" stop-color="#f6e7b8" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g fill="#cfe3df" opacity=".55">
+    <circle cx="120" cy="118" r="2.4"/><circle cx="200" cy="80" r="1.6"/><circle cx="410" cy="352" r="2"/><circle cx="96" cy="250" r="1.6"/>
+    <circle cx="300" cy="96" r="1.4"/><circle cx="440" cy="120" r="1.8"/><circle cx="160" cy="420" r="1.6"/><circle cx="380" cy="430" r="1.4"/>
+  </g>
+  <circle cx="318" cy="196" r="150" fill="url(#glow)"/>
+  <circle cx="318" cy="196" r="78" fill="#16343b"/>
+  <path d="M318 118A78 78 0 0 1 318 274A44 78 0 0 0 318 118Z" fill="#f6e7b8"/>
+  <path d="M154 354L226 304L292 372" fill="none" stroke="#f6e7b8" stroke-opacity=".6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#f6e7b8">
+    <circle cx="154" cy="354" r="34" fill="url(#sglow)"/><circle cx="226" cy="304" r="30" fill="url(#sglow)"/><circle cx="292" cy="372" r="34" fill="url(#sglow)"/>
+    <path d="M154 330C156.5 347 161 351.5 178 354C161 356.5 156.5 361 154 378C151.5 361 147 356.5 130 354C147 351.5 151.5 347 154 330Z"/>
+    <path d="M226 284C228 298 232 302 246 304C232 306 228 310 226 324C224 310 220 306 206 304C220 302 224 298 226 284Z"/>
+    <path d="M292 348C294.5 365 299 369.5 316 372C299 374.5 294.5 379 292 396C289.5 379 285 374.5 268 372C285 369.5 289.5 365 292 348Z"/>
+  </g>
+</svg>
